@@ -1,6 +1,4 @@
-import pypandoc, os, textwrap
-
-md = r'''# Enterprise-Grade AWS DevSecOps & GitOps Platform
+# Enterprise-Grade AWS DevSecOps & GitOps Platform
 
 > **Portfolio project:** End-to-end CI/CD, DevSecOps, GitOps deployment, autoscaling and observability on AWS.
 >
