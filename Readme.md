@@ -1249,8 +1249,8 @@ Always check current versions and installation instructions before running comma
 
 ## Author
 
-**Your Name:** `<YOUR_NAME>`  
-**GitHub:** `https://github.com/<YOUR_GITHUB_USERNAME>`  
+**Your Name:** `<Shivprasad-Suryakar>`  
+**GitHub:** `https://github.com/<Shivprasad-Suryakar>`  
 **Project:** Enterprise-Grade AWS DevSecOps & GitOps Platform
 
 > Built as a hands-on cloud and DevOps portfolio project. Update this README with your actual AWS region, architecture choices, repository links, deployment URL (if safe to share), test evidence and screenshots.
