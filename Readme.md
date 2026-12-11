@@ -237,87 +237,23 @@ This guide uses a small Python Flask API so the delivery pipeline stays easy to 
 
 `app/app.py`:
 
-```python
-from flask import Flask, jsonify
-import os
-
-app = Flask(__name__)
-
-@app.get("/")
-def home():
-    return jsonify({
-        "service": "devsecops-demo",
-        "message": "Deployed on Amazon EKS",
-        "version": os.getenv("APP_VERSION", "local")
-    })
-
-@app.get("/health")
-def health():
-    return jsonify({"status": "healthy"}), 200
-
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=8080)
-```
+The application entry point is [`app/app.py`](app/app.py).
 
 `app/requirements.txt`:
 
-```text
-Flask==3.1.0
-gunicorn==23.0.0
-```
+Dependencies are listed in [`app/requirements.txt`](app/requirements.txt).
 
 `tests/test_app.py`:
 
-```python
-from app.app import app
-
-def test_home():
-    client = app.test_client()
-    response = client.get("/")
-    assert response.status_code == 200
-    assert response.json["service"] == "devsecops-demo"
-
-def test_health():
-    client = app.test_client()
-    response = client.get("/health")
-    assert response.status_code == 200
-    assert response.json["status"] == "healthy"
-```
+Tests are maintained in [`tests/test_app.py`](tests/test_app.py).
 
 `Dockerfile`:
 
-```dockerfile
-FROM python:3.12-slim
-
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    APP_VERSION=container
-
-WORKDIR /app
-
-RUN addgroup --system app && adduser --system --ingroup app app
-
-COPY app/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-
-COPY app/ ./app/
-
-USER app
-EXPOSE 8080
-
-CMD ["gunicorn", "--bind", "0.0.0.0:8080", "--workers", "2", "app.app:app"]
-```
+The container definition is [`Dockerfile`](Dockerfile).
 
 `.dockerignore`:
 
-```text
-.git
-.venv
-__pycache__
-.pytest_cache
-.env
-*.pyc
-```
+Docker build exclusions are maintained in [`.dockerignore`](.dockerignore).
 
 Test locally:
 
@@ -528,13 +464,7 @@ Run SonarQube using a supported deployment method and a supported database confi
 
 `sonar-project.properties`:
 
-```properties
-sonar.projectKey=devsecops-demo
-sonar.projectName=DevSecOps Demo
-sonar.sources=app
-sonar.tests=tests
-sonar.python.version=3.12
-```
+SonarQube settings are maintained in [`sonar-project.properties`](sonar-project.properties).
 
 Configure the SonarQube token in Jenkins Credentials as a secret text credential. Configure a quality gate and fail the pipeline when the gate fails.
 
@@ -564,114 +494,7 @@ The pipeline performs:
 
 Example `Jenkinsfile` (adapt tool names, credentials IDs and agent setup to your Jenkins installation):
 
-```groovy
-pipeline {
-  agent any
-
-  options {
-    timestamps()
-    disableConcurrentBuilds()
-  }
-
-  environment {
-    AWS_REGION = 'ap-south-1'
-    ECR_REPOSITORY = 'demo-app'
-    AWS_ACCOUNT_ID = credentials('aws-account-id')
-    IMAGE_TAG = "${GIT_COMMIT.take(7)}"
-    GITOPS_REPO = 'https://github.com/<YOUR_GITHUB_USERNAME>/aws-devsecops-gitops.git'
-  }
-
-  stages {
-    stage('Checkout') {
-      steps {
-        checkout scm
-      }
-    }
-
-    stage('Unit Tests') {
-      steps {
-        sh '''
-          python3 -m pip install -r app/requirements.txt pytest
-          python3 -m pytest -q --junitxml=test-results.xml
-        '''
-      }
-      post {
-        always {
-          junit 'test-results.xml'
-        }
-      }
-    }
-
-    stage('SonarQube Analysis') {
-      steps {
-        withSonarQubeEnv('sonarqube-server') {
-          sh 'sonar-scanner'
-        }
-      }
-    }
-
-    stage('Build Image') {
-      steps {
-        sh '''
-          docker build \
-            --label org.opencontainers.image.revision=$GIT_COMMIT \
-            -t $ECR_REPOSITORY:$IMAGE_TAG .
-        '''
-      }
-    }
-
-    stage('Trivy Scan') {
-      steps {
-        sh 'trivy image --exit-code 1 --severity HIGH,CRITICAL $ECR_REPOSITORY:$IMAGE_TAG'
-      }
-    }
-
-    stage('Push to ECR') {
-      steps {
-        sh '''
-          aws ecr get-login-password --region $AWS_REGION \
-            | docker login --username AWS --password-stdin \
-              $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com
-
-          docker tag $ECR_REPOSITORY:$IMAGE_TAG \
-            $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/$ECR_REPOSITORY:$IMAGE_TAG
-
-          docker push \
-            $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/$ECR_REPOSITORY:$IMAGE_TAG
-        '''
-      }
-    }
-
-    stage('Update GitOps Repository') {
-      steps {
-        withCredentials([usernamePassword(
-          credentialsId: 'gitops-repo-credentials',
-          usernameVariable: 'GIT_USER',
-          passwordVariable: 'GIT_TOKEN'
-        )]) {
-          sh '''
-            rm -rf gitops-work
-            git clone https://${GIT_USER}:${GIT_TOKEN}@github.com/<YOUR_GITHUB_USERNAME>/aws-devsecops-gitops.git gitops-work
-            cd gitops-work
-            sed -i "s|image: .*|image: $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/$ECR_REPOSITORY:$IMAGE_TAG|" apps/demo-app/deployment.yaml
-            git config user.email "jenkins@example.invalid"
-            git config user.name "Jenkins CI"
-            git add apps/demo-app/deployment.yaml
-            git commit -m "deploy: update demo-app to $IMAGE_TAG"
-            git push origin main
-          '''
-        }
-      }
-    }
-  }
-
-  post {
-    always {
-      cleanWs()
-    }
-  }
-}
-```
+The complete pipeline is maintained in [`Jenkinsfile`](Jenkinsfile). Adapt the tool names, credential IDs and Jenkins agent setup as needed.
 
 **Pipeline notes:**
 
@@ -691,111 +514,23 @@ Create the GitOps repository and add the following files.
 
 `apps/demo-app/namespace.yaml`:
 
-```yaml
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: demo-app
-```
+The namespace manifest is [`gitops/apps/demo-app/namespace.yaml`](gitops/apps/demo-app/namespace.yaml).
 
 `apps/demo-app/deployment.yaml`:
 
-```yaml
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: demo-app
-  namespace: demo-app
-spec:
-  replicas: 2
-  selector:
-    matchLabels:
-      app: demo-app
-  template:
-    metadata:
-      labels:
-        app: demo-app
-    spec:
-      containers:
-        - name: demo-app
-          image: <AWS_ACCOUNT_ID>.dkr.ecr.ap-south-1.amazonaws.com/demo-app:<IMAGE_TAG>
-          ports:
-            - name: http
-              containerPort: 8080
-          readinessProbe:
-            httpGet:
-              path: /health
-              port: http
-            initialDelaySeconds: 5
-            periodSeconds: 10
-          livenessProbe:
-            httpGet:
-              path: /health
-              port: http
-            initialDelaySeconds: 15
-            periodSeconds: 20
-          resources:
-            requests:
-              cpu: 100m
-              memory: 128Mi
-            limits:
-              cpu: 500m
-              memory: 512Mi
-```
+The deployment manifest is [`gitops/apps/demo-app/deployment.yaml`](gitops/apps/demo-app/deployment.yaml).
 
 `apps/demo-app/service.yaml`:
 
-```yaml
-apiVersion: v1
-kind: Service
-metadata:
-  name: demo-app
-  namespace: demo-app
-spec:
-  type: ClusterIP
-  selector:
-    app: demo-app
-  ports:
-    - name: http
-      port: 80
-      targetPort: http
-```
+The service manifest is [`gitops/apps/demo-app/service.yaml`](gitops/apps/demo-app/service.yaml).
 
 `apps/demo-app/hpa.yaml`:
 
-```yaml
-apiVersion: autoscaling/v2
-kind: HorizontalPodAutoscaler
-metadata:
-  name: demo-app
-  namespace: demo-app
-spec:
-  scaleTargetRef:
-    apiVersion: apps/v1
-    kind: Deployment
-    name: demo-app
-  minReplicas: 2
-  maxReplicas: 6
-  metrics:
-    - type: Resource
-      resource:
-        name: cpu
-        target:
-          type: Utilization
-          averageUtilization: 70
-```
+The autoscaler manifest is [`gitops/apps/demo-app/hpa.yaml`](gitops/apps/demo-app/hpa.yaml).
 
 `apps/demo-app/kustomization.yaml`:
 
-```yaml
-apiVersion: kustomize.config.k8s.io/v1beta1
-kind: Kustomization
-resources:
-  - namespace.yaml
-  - deployment.yaml
-  - service.yaml
-  - hpa.yaml
-```
+The Kustomize entrypoint is [`gitops/apps/demo-app/kustomization.yaml`](gitops/apps/demo-app/kustomization.yaml).
 
 Use the actual ECR image URI and a real image tag in `deployment.yaml`. Do not leave the placeholders in a live deployment.
 
@@ -833,33 +568,12 @@ Change the initial password after login. Do not expose the Argo CD admin endpoin
 
 `argocd/application.yaml`:
 
-```yaml
-apiVersion: argoproj.io/v1alpha1
-kind: Application
-metadata:
-  name: demo-app
-  namespace: argocd
-spec:
-  project: default
-  source:
-    repoURL: https://github.com/<YOUR_GITHUB_USERNAME>/aws-devsecops-gitops.git
-    targetRevision: main
-    path: apps/demo-app
-  destination:
-    server: https://kubernetes.default.svc
-    namespace: demo-app
-  syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
-    syncOptions:
-      - CreateNamespace=true
-```
+The Argo CD application is [`gitops/argocd/application.yaml`](gitops/argocd/application.yaml).
 
 Apply:
 
 ```bash
-kubectl apply -f argocd/application.yaml
+kubectl apply -f gitops/argocd/application.yaml
 kubectl get applications -n argocd
 ```
 
@@ -898,29 +612,7 @@ helm upgrade --install aws-load-balancer-controller eks/aws-load-balancer-contro
 
 `apps/demo-app/ingress.yaml` (adjust certificate, hostname and subnet/security-group configuration for your environment):
 
-```yaml
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: demo-app
-  namespace: demo-app
-  annotations:
-    alb.ingress.kubernetes.io/scheme: internet-facing
-    alb.ingress.kubernetes.io/target-type: ip
-    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80}]'
-spec:
-  ingressClassName: alb
-  rules:
-    - http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: demo-app
-                port:
-                  number: 80
-```
+The ALB ingress manifest is [`gitops/apps/demo-app/ingress.yaml`](gitops/apps/demo-app/ingress.yaml). Adjust certificate, hostname and subnet/security-group configuration for your environment.
 
 For a public-facing deployment, configure HTTPS with AWS Certificate Manager, a DNS name, secure listener policies and appropriate WAF/network controls. Do not treat plain HTTP as production-ready.
 
