@@ -32,8 +32,6 @@ Prometheus collects cluster and application metrics, Grafana visualizes them, an
 - Monitoring with Prometheus and Grafana.
 - Documented rollback, troubleshooting and cleanup procedures.
 
-> **Important:** This is a portfolio implementation inspired by production practices, not a claim of a fully certified production environment. Add your own test results, screenshots and cost evidence after implementing it.
-
 ---
 
 ## 2. Architecture
