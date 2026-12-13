@@ -868,4 +868,3 @@ Always check current versions and installation instructions before running comma
 **Your Name:** `<Shivprasad-Suryakar>`  
 **GitHub:** `https://github.com/<Shivprasad-Suryakar>`  
 **Project:** Enterprise-Grade AWS DevSecOps & GitOps Platform
-print(out, os.path.getsize(out))
