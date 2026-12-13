@@ -828,60 +828,6 @@ Inspect the destroy plan carefully. Do not manually delete Terraform-managed res
 
 ---
 
-## 21. Screenshots and Evidence for GitHub
-
-Create a folder called `docs/images/` and add your own screenshots after the project is running. Use clear, readable screenshots with no credentials, tokens, account IDs or private IP information visible.
-
-Recommended evidence:
-
-| Filename | Screenshot to capture |
-|---|---|
-| `architecture.png` | Final architecture diagram |
-| `jenkins-pipeline.png` | Successful Jenkins pipeline stages |
-| `sonarqube-quality-gate.png` | SonarQube project and quality gate |
-| `trivy-scan.png` | Trivy scan summary |
-| `ecr-image.png` | ECR repository with versioned image |
-| `eks-nodes.png` | EKS nodes in Ready state |
-| `argocd-sync.png` | Argo CD application Synced / Healthy |
-| `application-alb.png` | Running application through ALB |
-| `grafana-dashboard.png` | Kubernetes monitoring dashboard |
-| `hpa-scaling.png` | HPA replica count changing during test |
-
-After adding screenshots, embed them in this README. Example:
-
-```markdown
-## Jenkins Pipeline
-![Jenkins Pipeline](docs/images/jenkins-pipeline.png)
-
-## Argo CD Deployment
-![Argo CD](docs/images/argocd-sync.png)
-
-## Grafana Monitoring
-![Grafana](docs/images/grafana-dashboard.png)
-```
-
-Do not use fabricated screenshots. Real evidence from your own AWS account makes the project credible.
-
----
-
-## 22. Resume-Ready Project Description
-
-Use this only after you have actually implemented and verified the listed components.
-
-**Project: Enterprise-Grade AWS DevSecOps & GitOps Platform**
-
-- Designed and provisioned AWS infrastructure using Terraform, including VPC networking, IAM, Amazon EKS and ECR.
-- Built an automated Jenkins CI pipeline for application testing, SonarQube code analysis, Trivy vulnerability scanning and Docker image publishing.
-- Implemented GitOps-based continuous delivery using Argo CD to deploy versioned container images to Amazon EKS.
-- Configured Kubernetes health probes, resource limits, rolling updates and Horizontal Pod Autoscaler for application resilience.
-- Integrated Prometheus and Grafana for cluster monitoring, dashboards and operational visibility.
-- Applied least-privilege IAM, private networking, secrets management and documented rollback and cleanup procedures.
-
-**Do not claim tools or features you did not deploy.** If you only completed the local demo, describe it as a lab implementation rather than a production deployment.
-
----
-
-## 23. Interview Talking Points
 
 Be prepared to explain:
 
@@ -895,26 +841,6 @@ Be prepared to explain:
 8. How would you roll back a bad deployment using GitOps?
 9. How are public and private subnets used in this architecture?
 10. Which AWS resources continue to cost money when the application is idle?
-
----
-
-## 24. Completion Checklist
-
-- [ ] Application runs locally and tests pass.
-- [ ] Application repository is pushed to GitHub.
-- [ ] Terraform provisions the AWS network and EKS infrastructure.
-- [ ] ECR repository is created and receives versioned images.
-- [ ] Jenkins pipeline builds and tests the application.
-- [ ] SonarQube analysis and quality gate are configured.
-- [ ] Trivy scans the container image.
-- [ ] Jenkins updates the GitOps repository.
-- [ ] Argo CD deploys the application to EKS.
-- [ ] ALB exposes the application securely over HTTPS.
-- [ ] HPA and metrics-server are verified.
-- [ ] Prometheus and Grafana dashboards show real metrics.
-- [ ] Rollback has been tested.
-- [ ] Screenshots and architecture evidence are added.
-- [ ] AWS resources are cleaned up after testing.
 
 ---
 
@@ -942,10 +868,4 @@ Always check current versions and installation instructions before running comma
 **Your Name:** `<Shivprasad-Suryakar>`  
 **GitHub:** `https://github.com/<Shivprasad-Suryakar>`  
 **Project:** Enterprise-Grade AWS DevSecOps & GitOps Platform
-
-> Built as a hands-on cloud and DevOps portfolio project. Update this README with your actual AWS region, architecture choices, repository links, deployment URL (if safe to share), test evidence and screenshots.
-'''
-
-out = "/mnt/data/README_AWS_DevSecOps_GitOps_Project.md"
-pypandoc.convert_text(md, 'md', format='md', outputfile=out, extra_args=['--standalone'])
 print(out, os.path.getsize(out))
