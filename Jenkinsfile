@@ -11,7 +11,7 @@ pipeline {
     ECR_REPOSITORY = 'demo-app'
     AWS_ACCOUNT_ID = credentials('aws-account-id')
     IMAGE_TAG = "${GIT_COMMIT.take(7)}"
-    GITOPS_REPO = 'https://github.com/<YOUR_GITHUB_USERNAME>/aws-devsecops-gitops.git'
+    GITOPS_REPO = 'https://github.com/Shivprasad-Suryakar/aws-devsecops-gitops.git'
   }
 
   stages {
