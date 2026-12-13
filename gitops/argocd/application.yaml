@@ -6,7 +6,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/<Shivprasad-Suryakar>/aws-devsecops-gitops.git
+    repoURL: https://github.com/Shivprasad-Suryakar/aws-devsecops-gitops.git
     targetRevision: main
     path: apps/demo-app
   destination:
