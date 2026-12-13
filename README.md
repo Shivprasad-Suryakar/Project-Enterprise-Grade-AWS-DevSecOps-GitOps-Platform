@@ -16,7 +16,7 @@
 
 ## 1. Project Overview
 
-This project implements a production-style DevSecOps workflow on AWS. A developer pushes application code to GitHub. Jenkins automatically builds and tests the application, checks code quality, scans the container image, and publishes a versioned image to Amazon ECR. Jenkins then updates a separate GitOps repository. Argo CD detects the Git change and deploys the approved version to Amazon EKS.
+This project implements a production-style DevSecOps workflow on AWS in a single Git repository. A developer pushes application code to GitHub. Jenkins automatically builds and tests the application, checks code quality, scans the container image, and publishes a versioned image to Amazon ECR. Jenkins then updates the Kubernetes image tag in the same repository. Argo CD detects the Git change and deploys the approved version to Amazon EKS.
 
 Prometheus collects cluster and application metrics, Grafana visualizes them, and Alertmanager routes alerts. Terraform provisions the cloud infrastructure. Kubernetes health checks, rolling updates, resource limits and Horizontal Pod Autoscaler (HPA) provide operational resilience.
 
@@ -46,7 +46,7 @@ flowchart TD
     TEST --> SQ[SonarQube Quality Gate]
     SQ --> TR[Trivy Image Scan]
     TR --> ECR[Amazon ECR]
-    ECR --> GIT[GitOps Repository: update image tag]
+    ECR --> GIT[Monorepo: update GitOps image tag]
     GIT --> ARGO[Argo CD]
     ARGO --> EKS[Amazon EKS]
     EKS --> APP[Application Pods and Service]
@@ -94,7 +94,7 @@ flowchart TB
 
 | Layer | Technology | Purpose |
 |---|---|---|
-| Source control | Git, GitHub | Application and GitOps repositories |
+| Source control | Git, GitHub | Application and GitOps configuration in one repository |
 | CI | Jenkins | Build, test, scan and publish |
 | Code quality | SonarQube | Static code analysis |
 | Container | Docker | Build application image |
@@ -113,17 +113,26 @@ flowchart TB
 
 ## 4. Repository Design
 
-Use two GitHub repositories so application code and deployment configuration have separate responsibilities.
-
-### Repository 1: `aws-devsecops-application`
+This project uses one monorepo so application code, CI configuration and deployment configuration stay in a single reviewable Git history.
 
 ```text
-aws-devsecops-application/
+Project-Enterprise-Grade-AWS-DevSecOps-GitOps-Platform/
 ├── app/
 │   ├── app.py
 │   └── requirements.txt
 ├── tests/
 │   └── test_app.py
+├── gitops/
+│   ├── apps/
+│   │   └── demo-app/
+│   │       ├── namespace.yaml
+│   │       ├── deployment.yaml
+│   │       ├── service.yaml
+│   │       ├── ingress.yaml
+│   │       ├── hpa.yaml
+│   │       └── kustomization.yaml
+│   └── argocd/
+│       └── application.yaml
 ├── Dockerfile
 ├── .dockerignore
 ├── Jenkinsfile
@@ -131,39 +140,7 @@ aws-devsecops-application/
 └── README.md
 ```
 
-### Repository 2: `aws-devsecops-gitops`
-
-```text
-aws-devsecops-gitops/
-├── apps/
-│   └── demo-app/
-│       ├── namespace.yaml
-│       ├── deployment.yaml
-│       ├── service.yaml
-│       ├── ingress.yaml
-│       ├── hpa.yaml
-│       └── kustomization.yaml
-├── argocd/
-│   └── application.yaml
-└── monitoring/
-    └── README.md
-```
-
-### Optional infrastructure repository
-
-```text
-aws-devsecops-infrastructure/
-├── terraform/
-│   ├── versions.tf
-│   ├── providers.tf
-│   ├── variables.tf
-│   ├── main.tf
-│   ├── outputs.tf
-│   └── terraform.tfvars.example
-└── README.md
-```
-
-Do not commit `.tfstate`, `.tfstate.backup`, `.terraform/`, private keys, kubeconfig files, AWS credentials, passwords or real `terraform.tfvars`.
+Terraform configuration is described as an optional implementation step but is not yet included in this repository. If it is added, place it under `terraform/` and do not commit `.tfstate`, `.tfstate.backup`, `.terraform/`, private keys, kubeconfig files, AWS credentials, passwords or real `terraform.tfvars`.
 
 ---
 
@@ -271,7 +248,7 @@ git init
 git add .
 git commit -m "feat: add containerized demo application"
 git branch -M main
-git remote add origin https://github.com/<YOUR_GITHUB_USERNAME>/aws-devsecops-application.git
+git remote add origin https://github.com/Shivprasad-Suryakar/Project-Enterprise-Grade-AWS-DevSecOps-GitOps-Platform.git
 git push -u origin main
 ```
 
@@ -324,7 +301,7 @@ Use maintained Terraform modules or current AWS provider resources. Pin provider
 
 ### 7.3 Terraform workflow
 
-From the infrastructure repository:
+From the repository root, if Terraform configuration is added under `terraform/`:
 
 ```bash
 cd terraform
@@ -447,8 +424,8 @@ Configure:
 1. GitHub repository connection.
 2. SonarQube server and token in Jenkins Credentials.
 3. AWS access through an EC2 instance role where possible.
-4. GitOps repository credential with write access limited to that repository.
-5. A webhook or polling trigger for the application repository.
+4. Git credential with write access limited to this repository.
+5. A webhook or polling trigger for this repository.
 
 Do not put credentials directly in `Jenkinsfile`.
 
@@ -496,9 +473,8 @@ The complete pipeline is maintained in [`Jenkinsfile`](Jenkinsfile). Adapt the t
 
 **Pipeline notes:**
 
-- Replace every `<YOUR_GITHUB_USERNAME>` placeholder.
 - Create the `aws-account-id` credential as a secret text credential containing your AWS account ID, or use a safer environment/role-based approach.
-- Prefer a GitHub App or narrowly scoped fine-grained token for the GitOps repository. Do not use a personal token with broad permissions.
+- Prefer a GitHub App or narrowly scoped fine-grained token for repository writes. Do not use a personal token with broad permissions.
 - The sample `sed` expression assumes one image line in the deployment manifest. Use `yq` or a Kustomize image transformer for more complex repositories.
 - Ensure the Jenkins agent has Python, Docker, AWS CLI, Trivy and Sonar Scanner installed.
 - Use a dedicated, isolated build agent. Do not give untrusted pull-request builds access to production credentials.
@@ -508,25 +484,25 @@ The complete pipeline is maintained in [`Jenkinsfile`](Jenkinsfile). Adapt the t
 
 ## 12. Phase 7 - Create Kubernetes Manifests
 
-Create the GitOps repository and add the following files.
+The GitOps manifests are maintained in this repository under `gitops/`.
 
-`apps/demo-app/namespace.yaml`:
+`gitops/apps/demo-app/namespace.yaml`:
 
 The namespace manifest is [`gitops/apps/demo-app/namespace.yaml`](gitops/apps/demo-app/namespace.yaml).
 
-`apps/demo-app/deployment.yaml`:
+`gitops/apps/demo-app/deployment.yaml`:
 
 The deployment manifest is [`gitops/apps/demo-app/deployment.yaml`](gitops/apps/demo-app/deployment.yaml).
 
-`apps/demo-app/service.yaml`:
+`gitops/apps/demo-app/service.yaml`:
 
 The service manifest is [`gitops/apps/demo-app/service.yaml`](gitops/apps/demo-app/service.yaml).
 
-`apps/demo-app/hpa.yaml`:
+`gitops/apps/demo-app/hpa.yaml`:
 
 The autoscaler manifest is [`gitops/apps/demo-app/hpa.yaml`](gitops/apps/demo-app/hpa.yaml).
 
-`apps/demo-app/kustomization.yaml`:
+`gitops/apps/demo-app/kustomization.yaml`:
 
 The Kustomize entrypoint is [`gitops/apps/demo-app/kustomization.yaml`](gitops/apps/demo-app/kustomization.yaml).
 
@@ -575,7 +551,7 @@ kubectl apply -f gitops/argocd/application.yaml
 kubectl get applications -n argocd
 ```
 
-For a private GitOps repository, configure repository credentials securely in Argo CD. Do not commit credentials to the repository.
+For a private repository, configure repository credentials securely in Argo CD. Do not commit credentials to the repository.
 
 **GitOps flow:** Jenkins updates the image tag in Git. Argo CD detects the change and reconciles the cluster. Avoid having Jenkins directly run `kubectl apply` for the application; Git should remain the deployment source of truth.
 
@@ -608,7 +584,7 @@ helm upgrade --install aws-load-balancer-controller eks/aws-load-balancer-contro
   --set serviceAccount.name=aws-load-balancer-controller
 ```
 
-`apps/demo-app/ingress.yaml` (adjust certificate, hostname and subnet/security-group configuration for your environment):
+`gitops/apps/demo-app/ingress.yaml` (adjust certificate, hostname and subnet/security-group configuration for your environment):
 
 The ALB ingress manifest is [`gitops/apps/demo-app/ingress.yaml`](gitops/apps/demo-app/ingress.yaml). Adjust certificate, hostname and subnet/security-group configuration for your environment.
 
@@ -686,13 +662,13 @@ Configure Alertmanager receivers only after testing delivery. Keep webhook URLs 
 Perform this test from end to end:
 
 1. Change the API response or version in `app/app.py`.
-2. Commit and push to the application repository.
+2. Commit and push to this repository.
 3. Confirm that the GitHub webhook triggers Jenkins.
 4. Confirm unit tests pass.
 5. Confirm SonarQube analysis and quality gate result.
 6. Confirm Trivy scan result.
 7. Confirm a unique image tag is pushed to ECR.
-8. Confirm Jenkins updates the image tag in the GitOps repository.
+8. Confirm Jenkins updates the image tag in `gitops/apps/demo-app/deployment.yaml`.
 9. Confirm Argo CD detects the commit and syncs.
 10. Confirm the EKS Deployment uses the new image.
 11. Open the ALB URL and verify the new response.
@@ -831,7 +807,7 @@ Inspect the destroy plan carefully. Do not manually delete Terraform-managed res
 
 Be prepared to explain:
 
-1. Why did you separate CI (Jenkins) and CD (Argo CD)?
+1. Why does Jenkins handle CI while Argo CD handles CD?
 2. How does Argo CD detect and reconcile Git changes?
 3. How does Jenkins authenticate to ECR without hard-coded AWS keys?
 4. How does an EKS worker node pull a private ECR image?
